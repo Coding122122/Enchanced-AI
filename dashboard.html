@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .stat-label {
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+        
+        .task-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .task-item {
+            padding: 12px;
+            margin: 8px 0;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .task-completed {
+            background: #d4edda;
+        }
+        
+        .priority-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+        
+        .priority-high {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .priority-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .priority-low {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 1.2em;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            display: block;
+            margin: 20px auto;
+            transition: background 0.3s ease;
+        }
+        
+        .refresh-btn:hover {
+            background: #5568d3;
+        }
+        
+        .api-url {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .api-url input {
+            width: 60%;
+            padding: 10px;
+            border: 2px solid #667eea;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 API Analytics Dashboard</h1>
+            <p class="subtitle">Real-time monitoring and statistics</p>
+        </header>
+        
+        <div class="api-url">
+            <label for="apiUrl" style="margin-right: 10px; font-weight: bold;">API URL:</label>
+            <input type="text" id="apiUrl" value="http://localhost:5000" placeholder="Enter your API URL">
+            <button class="refresh-btn" onclick="loadAllData()" style="display: inline-block; margin: 10px;">Connect</button>
+        </div>
+        
+        <div id="error" class="error" style="display: none;"></div>
+        <div id="loading" class="loading">Loading data...</div>
+        
+        <div id="dashboard" class="dashboard" style="display: none;">
+            <!-- Overview Stats -->
+            <div class="card">
+                <h2>📈 Overview</h2>
+                <div class="stat">
+                    <span class="stat-label">Total API Calls</span>
+                    <span class="stat-value" id="totalCalls">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Total Users</span>
+                    <span class="stat-value" id="totalUsers">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Total Tasks</span>
+                    <span class="stat-value" id="totalTasks">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Completion Rate</span>
+                    <span class="stat-value" id="completionRate">0%</span>
+                </div>
+            </div>
+            
+            <!-- Task Completion Chart -->
+            <div class="card">
+                <h2>✅ Task Completion</h2>
+                <div class="chart-container">
+                    <canvas id="completionChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Priority Breakdown -->
+            <div class="card">
+                <h2>🎯 Priority Breakdown</h2>
+                <div class="chart-container">
+                    <canvas id="priorityChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Recent Tasks -->
+            <div class="card">
+                <h2>📝 Recent Tasks</h2>
+                <div class="task-list" id="taskList">
+                    <!-- Tasks will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Endpoint Usage -->
+            <div class="card">
+                <h2>🔗 Top Endpoints</h2>
+                <div class="chart-container">
+                    <canvas id="endpointChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- System Health -->
+            <div class="card">
+                <h2>💚 System Health</h2>
+                <div class="stat">
+                    <span class="stat-label">Status</span>
+                    <span class="stat-value" id="healthStatus">-</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Database</span>
+                    <span class="stat-value" id="dbStatus">-</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Last Check</span>
+                    <span class="stat-value" style="font-size: 0.9em;" id="lastCheck">-</span>
+                </div>
+            </div>
+        </div>
+        
+        <button class="refresh-btn" onclick="loadAllData()">🔄 Refresh Data</button>
+    </div>
+    
+    <script>
+        let API_URL = 'http://localhost:5000';
+        let charts = {};
+        
+        // Update API URL from input
+        document.getElementById('apiUrl').addEventListener('change', (e) => {
+            API_URL = e.target.value.trim();
+        });
+        
+        async function fetchData(endpoint) {
+            const response = await fetch(`${API_URL}${endpoint}`);
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return await response.json();
+        }
+        
+        async function loadAllData() {
+            const loading = document.getElementById('loading');
+            const dashboard = document.getElementById('dashboard');
+            const error = document.getElementById('error');
+            
+            loading.style.display = 'block';
+            dashboard.style.display = 'none';
+            error.style.display = 'none';
+            
+            try {
+                // Fetch all data
+                const [stats, analytics, tasks, health] = await Promise.all([
+                    fetchData('/api/stats'),
+                    fetchData('/api/analytics'),
+                    fetchData('/api/tasks'),
+                    fetchData('/health')
+                ]);
+                
+                // Update overview stats
+                document.getElementById('totalCalls').textContent = analytics.analytics.total_api_calls;
+                document.getElementById('totalUsers').textContent = stats.statistics.users.total;
+                document.getElementById('totalTasks').textContent = stats.statistics.tasks.total;
+                document.getElementById('completionRate').textContent = stats.statistics.tasks.completion_rate;
+                
+                // Update health status
+                document.getElementById('healthStatus').textContent = health.status;
+                document.getElementById('dbStatus').textContent = health.database;
+                document.getElementById('lastCheck').textContent = new Date(health.timestamp).toLocaleTimeString();
+                
+                // Create completion chart
+                createCompletionChart(stats.statistics.tasks);
+                
+                // Create priority chart
+                createPriorityChart(stats.statistics.tasks.by_priority);
+                
+                // Create endpoint chart
+                createEndpointChart(analytics.analytics.endpoints_usage);
+                
+                // Display tasks
+                displayTasks(tasks.tasks);
+                
+                loading.style.display = 'none';
+                dashboard.style.display = 'grid';
+            } catch (err) {
+                loading.style.display = 'none';
+                error.style.display = 'block';
+                error.textContent = `❌ Error: ${err.message}. Make sure your API is running at ${API_URL}`;
+            }
+        }
+        
+        function createCompletionChart(taskData) {
+            const ctx = document.getElementById('completionChart');
+            
+            if (charts.completion) charts.completion.destroy();
+            
+            charts.completion = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'Incomplete'],
+                    datasets: [{
+                        data: [taskData.completed, taskData.incomplete],
+                        backgroundColor: ['#28a745', '#ffc107'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+        
+        function createPriorityChart(priorityData) {
+            const ctx = document.getElementById('priorityChart');
+            
+            if (charts.priority) charts.priority.destroy();
+            
+            const labels = Object.keys(priorityData);
+            const values = Object.values(priorityData);
+            
+            charts.priority = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+                    datasets: [{
+                        label: 'Tasks',
+                        data: values,
+                        backgroundColor: ['#dc3545', '#ffc107', '#17a2b8'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        function createEndpointChart(endpointData) {
+            const ctx = document.getElementById('endpointChart');
+            
+            if (charts.endpoint) charts.endpoint.destroy();
+            
+            // Get top 5 endpoints
+            const sorted = Object.entries(endpointData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+            
+            const labels = sorted.map(e => e[0]);
+            const values = sorted.map(e => e[1]);
+            
+            charts.endpoint = new Chart(ctx, {
+                type: 'horizontalBar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Hits',
+                        data: values,
+                        backgroundColor: '#667eea'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        function displayTasks(tasks) {
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+            
+            // Show last 10 tasks
+            tasks.slice(-10).reverse().forEach(task => {
+                const div = document.createElement('div');
+                div.className = `task-item ${task.completed ? 'task-completed' : ''}`;
+                
+                const priorityClass = `priority-${task.priority || 'medium'}`;
+                
+                div.innerHTML = `
+                    <span>${task.completed ? '✅' : '⭕'} ${task.title}</span>
+                    <span class="priority-badge ${priorityClass}">${task.priority || 'medium'}</span>
+                `;
+                
+                taskList.appendChild(div);
+            });
+        }
+        
+        // Load data on page load
+        loadAllData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadAllData, 30000);
+    </script>
+</body>
+</html>
